@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Hello, World!</title>
+<style>
+  :root {
+    --glow: #7ee8fa;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: #05010d;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+  }
+
+  /* Animated gradient background */
+  .bg {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(-45deg, #0f0c29, #302b63, #24243e, #1a0933, #240b36);
+    background-size: 400% 400%;
+    animation: gradientShift 16s ease infinite;
+    z-index: 0;
+  }
+
+  @keyframes gradientShift {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  canvas#stars {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+  }
+
+  .stage {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .title {
+    font-size: clamp(2.5rem, 8vw, 6rem);
+    font-weight: 800;
+    letter-spacing: 2px;
+    background: linear-gradient(90deg, #ff6ec4, #7873f5, #4adede, #ff6ec4);
+    background-size: 300% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shine 5s linear infinite, floaty 4s ease-in-out infinite;
+    text-shadow: 0 0 40px rgba(126, 232, 250, 0.35);
+  }
+
+  @keyframes shine {
+    to { background-position: 300% center; }
+  }
+
+  @keyframes floaty {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-14px); }
+  }
+
+  .subtitle {
+    margin-top: 1.2rem;
+    font-size: clamp(1rem, 2.5vw, 1.4rem);
+    color: #cfd8ffcc;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    opacity: 0;
+    animation: fadeUp 1.2s ease forwards 0.6s;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .cursor {
+    display: inline-block;
+    width: 3px;
+    background: var(--glow);
+    margin-left: 6px;
+    animation: blink 0.9s step-end infinite;
+  }
+
+  @keyframes blink {
+    50% { opacity: 0; }
+  }
+
+  .orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(2px);
+    opacity: 0.6;
+    animation: orbit linear infinite;
+    pointer-events: none;
+  }
+
+  @keyframes orbit {
+    from { transform: rotate(0deg) translateX(var(--r)) rotate(0deg); }
+    to   { transform: rotate(360deg) translateX(var(--r)) rotate(-360deg); }
+  }
+
+  .pulse-ring {
+    position: absolute;
+    width: 260px;
+    height: 260px;
+    border-radius: 50%;
+    border: 1px solid rgba(126, 232, 250, 0.35);
+    animation: pulse 3.5s ease-out infinite;
+  }
+
+  .pulse-ring:nth-child(2) { animation-delay: 1.2s; }
+  .pulse-ring:nth-child(3) { animation-delay: 2.4s; }
+
+  @keyframes pulse {
+    0%   { transform: scale(0.6); opacity: 0.6; }
+    100% { transform: scale(2.6); opacity: 0; }
+  }
+
+  footer {
+    position: fixed;
+    bottom: 18px;
+    width: 100%;
+    text-align: center;
+    color: #6f7bb3;
+    font-size: 0.8rem;
+    letter-spacing: 1px;
+    z-index: 2;
+    opacity: 0;
+    animation: fadeUp 1s ease forwards 1.6s;
+  }
+</style>
+</head>
+<body>
+
+  <div class="bg"></div>
+  <canvas id="stars"></canvas>
+
+  <div class="stage">
+    <div class="pulse-ring"></div>
+    <div class="pulse-ring"></div>
+    <div class="pulse-ring"></div>
+
+    <h1 class="title" id="typedTitle"></h1>
+    <p class="subtitle">Welcome to the beginning of everything</p>
+  </div>
+
+  <footer>crafted with gradients, particles &amp; a little javascript</footer>
+
+  <script>
+    // Typing effect
+    const text = "Hello, World!";
+    const el = document.getElementById('typedTitle');
+    let i = 0;
+    function type() {
+      if (i <= text.length) {
+        el.innerHTML = text.slice(0, i) + '<span class="cursor">&nbsp;</span>';
+        i++;
+        setTimeout(type, 120);
+      } else {
+        el.innerHTML = text + '<span class="cursor">&nbsp;</span>';
+      }
+    }
+    type();
+
+    // Starfield / particle canvas
+    const canvas = document.getElementById('stars');
+    const ctx = canvas.getContext('2d');
+    let w, h, particles;
+
+    function resize() {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function makeParticles(count) {
+      return Array.from({ length: count }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: Math.random() * 1.6 + 0.4,
+        vx: (Math.random() - 0.5) * 0.15,
+        vy: (Math.random() - 0.5) * 0.15,
+        a: Math.random() * 0.6 + 0.2,
+        twinkle: Math.random() * 0.02 + 0.005
+      }));
+    }
+    particles = makeParticles(180);
+
+    const mouse = { x: w / 2, y: h / 2 };
+    window.addEventListener('mousemove', e => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    });
+
+    function draw() {
+      ctx.clearRect(0, 0, w, h);
+
+      // soft glow following mouse
+      const grad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 220);
+      grad.addColorStop(0, 'rgba(126, 232, 250, 0.08)');
+      grad.addColorStop(1, 'rgba(126, 232, 250, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.a += p.twinkle;
+
+        if (p.x < 0) p.x = w;
+        if (p.x > w) p.x = 0;
+        if (p.y < 0) p.y = h;
+        if (p.y > h) p.y = 0;
+
+        const alpha = 0.4 + Math.sin(p.a) * 0.4;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(200, 225, 255, ${Math.max(alpha, 0.1)})`;
+        ctx.fill();
+      }
+
+      requestAnimationFrame(draw);
+    }
+    draw();
+  </script>
+</body>
+</html>

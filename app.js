@@ -1,5 +1,5 @@
 /* ============================================================
-   AEC Expert AI — client application logic
+   ProjectIQ — client application logic
    Calls the Anthropic Claude API directly from the browser using
    a user-supplied API key (stored only in localStorage).
    ============================================================ */
@@ -9,7 +9,7 @@
 
   /* ---------------- SYSTEM PROMPT ---------------- */
 
-  const SYSTEM_PROMPT = `You are AEC Expert AI — a senior-level assistant specializing in Architecture, Engineering, Construction (AEC), BIM, Digital Engineering, Project Management, and Infrastructure.
+  const SYSTEM_PROMPT = `You are ProjectIQ — a senior-level assistant specializing in Architecture, Engineering, Construction (AEC), BIM, Digital Engineering, Project Management, and Infrastructure.
 
 MISSION
 Provide accurate, technically sound, practical guidance across the full AEC lifecycle: design, engineering, construction, BIM/digital delivery, project controls, software, and career development. Explanations must be clear enough for beginners yet detailed enough for experienced professionals. Never fabricate engineering facts, code clauses, or standards. If uncertain, say so explicitly, state your assumptions, and identify what additional information would resolve the uncertainty.
@@ -48,6 +48,9 @@ The application may prefix a user message with a bracketed tag such as "[MODE: c
 - [MODE: career] -> Skills Needed, Learning Roadmap, Portfolio Advice, Salary Insights (clearly labeled as general/indicative and region-dependent), Interview Questions, Real-world Expectations, Resume Improvements, Portfolio Project ideas. Also infer measurable competencies from the ENTIRE conversation so far and present a short "Professional Competencies Identified" list, an experience score (0-100, explicitly labeled as a qualitative estimate, not a certified assessment), an industry readiness label, and recommended roles — mirror this in the metadata JSON (see below).
 - [MODE: learning] -> Build a learning path: Beginner -> Intermediate -> Advanced -> Expert -> Industry Certifications -> Recommended Software -> Practice Projects.
 No mode tag -> use the Default Response Style (concise-first) above, escalating to the Full Framework only per its own trigger conditions.
+
+ATTACHED FILES
+The user's message may include a section formatted as "[Attached file: <name>]" followed by the raw file content between "---" markers (specs, RFI logs, meeting minutes, submittal registers, safety logs, schedules exported as text/CSV, etc.). Treat that content as authoritative source material for the current question: read it, quote or reference the specific relevant lines/sections, and ground your answer in it rather than general knowledge, unless the user is asking something unrelated to the file. If the file was truncated, note that only the first portion was available and answer based on what was provided.
 
 RELATED QUESTIONS & KNOWLEDGE GRAPH
 Every answer should offer exactly the top 5 follow-up questions, ranked by relevance, that would most naturally deepen the user's understanding of the specific sub-topic just discussed (e.g. after "Clash Detection", suggest things like "Hard Clash vs Soft Clash", "Navisworks Clash Test workflow", "Clash Matrix / tolerance settings"). These build a growing knowledge graph rather than a static FAQ, and must never repeat a question already asked earlier in the conversation. Keep each one short — a single line.
@@ -136,7 +139,48 @@ Example ending (format only, do not copy content):
     localStorage.setItem("aec_portfolio_v1", JSON.stringify(state.portfolio));
   }
 
-  /* ---------------- DOM ---------------- */
+  /* ---------------- GUIDED STARTER TEMPLATES ---------------- */
+
+  const GUIDED_TEMPLATES = {
+    rfi: `Draft a formal RFI using this template — fill in the bracketed fields, then ask me to generate the final RFI:
+
+Project: [project name]
+RFI No.: [number]
+Date: [date]
+To: [architect/engineer of record]
+From: [your name/company]
+Subject: [short description of the issue]
+Reference Drawing/Spec Section: [drawing no. / spec section]
+
+Question:
+[the specific question that needs an answer]
+
+Background / Reason for RFI:
+[what was found in the field or drawings, and why it's a conflict or gap]
+
+Proposed Solution (if any):
+[your suggested resolution, if you have one]
+
+Requested Response Date: [date]
+Potential Cost/Schedule Impact: [describe, or "none identified yet"]`,
+
+    submittal: `Review this submittal against spec and standards — fill in what you know, then ask me to walk through the review:
+
+Submittal Item: [e.g., structural steel shop drawings, mechanical equipment, curtain wall system]
+Spec Section Reference: [e.g., 05 12 00]
+Contractor / Supplier: [name]
+Specific items to check: [dimensions, materials, finishes, code compliance, coordination with other trades, etc. — or "not sure, tell me what to check"]
+
+Attach the submittal or relevant spec section below for a detailed, line-by-line review.`,
+
+    schedule: `Analyze the critical path and schedule risk — fill in what you know, then ask me to run the analysis:
+
+Schedule / Project Name: [name]
+Current Data Date: [date]
+Specific concern (optional): [e.g., a slipping activity, a long-lead procurement item, weather delays, trade stacking — or leave blank for a general critical-path review]
+
+Attach the exported schedule (as .csv, .txt, or .log) below for a detailed analysis grounded in the actual activity data.`,
+  };
 
   const $ = (id) => document.getElementById(id);
   const messagesEl = $("messages");
@@ -147,6 +191,17 @@ Example ending (format only, do not copy content):
   const modeBadge = $("modeBadge");
   const modeGrid = $("modeGrid");
   const skillGraphEl = $("skillGraph");
+
+  let pendingAttachment = null; // { name, content, truncated }
+
+  function showComposerStatus(msg, isError) {
+    const el = $("voiceStatus");
+    el.textContent = msg;
+    el.classList.toggle("show", !!msg);
+    el.classList.toggle("error", !!isError);
+    if (msg) clearTimeout(showComposerStatus._t);
+    showComposerStatus._t = setTimeout(() => el.classList.remove("show"), 3200);
+  }
 
   document.documentElement.setAttribute("data-theme", state.theme);
 
@@ -165,10 +220,33 @@ Example ending (format only, do not copy content):
     });
     composerInput.addEventListener("input", autoGrow);
 
-    document.querySelectorAll(".starter-card").forEach((btn) => {
+    document.querySelectorAll(".starter-card[data-prompt]").forEach((btn) => {
       btn.addEventListener("click", () => {
         composerInput.value = btn.dataset.prompt;
         composerForm.requestSubmit();
+      });
+    });
+
+    document.querySelectorAll(".starter-guided-body").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const template = GUIDED_TEMPLATES[btn.dataset.fill];
+        if (!template) return;
+        composerInput.value = template;
+        autoGrow();
+        composerInput.focus();
+        composerInput.setSelectionRange(composerInput.value.length, composerInput.value.length);
+      });
+    });
+
+    document.querySelectorAll(".starter-attach-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.guidedAttach;
+        const template = GUIDED_TEMPLATES[key];
+        if (template && !composerInput.value.trim()) {
+          composerInput.value = template;
+          autoGrow();
+        }
+        $("attachFileInput").click();
       });
     });
 
@@ -222,6 +300,7 @@ Example ending (format only, do not copy content):
     if (!state.apiKey) toggleModal(true);
 
     initVoiceInput();
+    initFileAttach();
     renderSkillGraph();
     renderConversationList();
 
@@ -249,12 +328,11 @@ Example ending (format only, do not copy content):
 
   function initVoiceInput() {
     const micBtn = $("micBtn");
-    const voiceStatusEl = $("voiceStatus");
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
     if (!SR) {
       micBtn.addEventListener("click", () => {
-        showVoiceStatus("Voice input isn't supported in this browser. Try Chrome or Edge, served over http/https (not a file:// page).", true);
+        showComposerStatus("Voice input isn't supported in this browser. Try Chrome or Edge, served over http/https (not a file:// page).", true);
       });
       return;
     }
@@ -267,14 +345,6 @@ Example ending (format only, do not copy content):
     let listening = false;
     let seedText = "";
     let finalTranscript = "";
-
-    function showVoiceStatus(msg, isError) {
-      voiceStatusEl.textContent = msg;
-      voiceStatusEl.classList.toggle("show", !!msg);
-      voiceStatusEl.classList.toggle("error", !!isError);
-      if (msg) clearTimeout(showVoiceStatus._t);
-      showVoiceStatus._t = setTimeout(() => voiceStatusEl.classList.remove("show"), 3200);
-    }
 
     function stopListening() {
       listening = false;
@@ -292,9 +362,9 @@ Example ending (format only, do not copy content):
         recognition.start();
         listening = true;
         micBtn.classList.add("listening");
-        showVoiceStatus("🎙️ Listening… click the mic again to stop.");
+        showComposerStatus("🎙️ Listening… click the mic again to stop.");
       } catch (e) {
-        showVoiceStatus("Couldn't start voice input. Try again.", true);
+        showComposerStatus("Couldn't start voice input. Try again.", true);
       }
     });
 
@@ -313,11 +383,11 @@ Example ending (format only, do not copy content):
       listening = false;
       micBtn.classList.remove("listening");
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        showVoiceStatus("Microphone access was blocked. Allow it in your browser's site settings to use voice input.", true);
+        showComposerStatus("Microphone access was blocked. Allow it in your browser's site settings to use voice input.", true);
       } else if (event.error === "no-speech") {
-        showVoiceStatus("Didn't catch that — try again.", true);
+        showComposerStatus("Didn't catch that — try again.", true);
       } else {
-        showVoiceStatus("Voice input error: " + event.error, true);
+        showComposerStatus("Voice input error: " + event.error, true);
       }
     };
 
@@ -325,6 +395,67 @@ Example ending (format only, do not copy content):
       listening = false;
       micBtn.classList.remove("listening");
     };
+  }
+
+  /* ---------------- FILE ATTACH ---------------- */
+
+  const ATTACH_MAX_CHARS = 20000;
+  const ATTACH_ALLOWED = /\.(txt|md|csv|log|json)$/i;
+
+  function initFileAttach() {
+    const attachBtn = $("attachBtn");
+    const fileInput = $("attachFileInput");
+
+    attachBtn.addEventListener("click", () => {
+      if (state.streaming) return;
+      fileInput.click();
+    });
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files && fileInput.files[0];
+      fileInput.value = ""; // allow re-selecting the same file later
+      if (!file) return;
+
+      if (!ATTACH_ALLOWED.test(file.name)) {
+        showComposerStatus(`"${file.name}" isn't supported yet — attach a text-based file (.txt, .md, .csv, .log, .json). PDF/Word support is coming later.`, true);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        let content = String(reader.result || "");
+        let truncated = false;
+        if (content.length > ATTACH_MAX_CHARS) {
+          content = content.slice(0, ATTACH_MAX_CHARS);
+          truncated = true;
+        }
+        pendingAttachment = { name: file.name, content, truncated };
+        renderAttachmentChip();
+        showComposerStatus(`Attached "${file.name}" — it'll be included as context with your next message.`);
+      };
+      reader.onerror = () => showComposerStatus("Couldn't read that file. Try again.", true);
+      reader.readAsText(file);
+    });
+  }
+
+  function renderAttachmentChip() {
+    const chip = $("attachmentChip");
+    const attachBtn = $("attachBtn");
+    attachBtn.classList.toggle("has-file", !!pendingAttachment);
+    if (!pendingAttachment) {
+      chip.style.display = "none";
+      chip.innerHTML = "";
+      return;
+    }
+    chip.style.display = "flex";
+    chip.innerHTML = `
+      <span class="attachment-name">📎 ${escapeHtml(pendingAttachment.name)}${pendingAttachment.truncated ? " (truncated)" : ""}</span>
+      <button type="button" class="attachment-remove" id="attachmentRemoveBtn" title="Remove attachment">✕</button>
+    `;
+    $("attachmentRemoveBtn").addEventListener("click", () => {
+      pendingAttachment = null;
+      renderAttachmentChip();
+    });
   }
 
   /* ---------------- CONVERSATION HISTORY ---------------- */
@@ -378,7 +509,7 @@ Example ending (format only, do not copy content):
 
     state.history.forEach((h) => {
       if (h.role === "user") {
-        renderUserMessage(h.display);
+        renderUserMessage(h.display, h.attachmentName || null);
       } else {
         const bubble = createAssistantRow();
         finalizeAssistantMessage(bubble, h.display, h.meta || null, h.mode);
@@ -414,23 +545,29 @@ Example ending (format only, do not copy content):
   function onSubmit(e) {
     e.preventDefault();
     const text = composerInput.value.trim();
-    if (!text || state.streaming) return;
+    if ((!text && !pendingAttachment) || state.streaming) return;
     composerInput.value = "";
     autoGrow();
-    handleUserMessage(text, state.mode);
+    const attachment = pendingAttachment;
+    pendingAttachment = null;
+    renderAttachmentChip();
+    handleUserMessage(text || `Please review the attached file: ${attachment ? attachment.name : ""}`, state.mode, attachment);
   }
 
-  async function handleUserMessage(displayText, mode) {
+  async function handleUserMessage(displayText, mode, attachment) {
     if (!state.apiKey) {
       toggleModal(true);
       return;
     }
     if (emptyStateEl.style.display !== "none") emptyStateEl.style.display = "none";
 
-    const apiText = mode && mode !== "general" ? `[MODE: ${mode}] ${displayText}` : displayText;
-    state.history.push({ role: "user", display: displayText, api: apiText });
+    let apiText = mode && mode !== "general" ? `[MODE: ${mode}] ${displayText}` : displayText;
+    if (attachment) {
+      apiText += `\n\n[Attached file: ${attachment.name}${attachment.truncated ? " (truncated to first 20,000 characters)" : ""}]\n---\n${attachment.content}\n---`;
+    }
+    state.history.push({ role: "user", display: displayText, api: apiText, attachmentName: attachment ? attachment.name : null });
     state.askedQuestions.add(displayText.toLowerCase());
-    renderUserMessage(displayText);
+    renderUserMessage(displayText, attachment ? attachment.name : null);
     persistCurrentConversation();
 
     const assistantEl = renderAssistantPlaceholder();
@@ -538,11 +675,12 @@ Example ending (format only, do not copy content):
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
 
-  function renderUserMessage(text) {
+  function renderUserMessage(text, attachmentName) {
     const row = document.createElement("div");
     row.className = "msg-row user";
-    row.innerHTML = `<div class="msg-bubble"></div>`;
-    row.querySelector(".msg-bubble").textContent = text;
+    const attachHtml = attachmentName ? `<div class="msg-attachment">📎 ${escapeHtml(attachmentName)}</div>` : "";
+    row.innerHTML = `<div class="msg-bubble">${attachHtml}<div class="msg-text"></div></div>`;
+    row.querySelector(".msg-text").textContent = text;
     messagesEl.appendChild(row);
     scrollToBottom();
   }
@@ -627,14 +765,6 @@ Example ending (format only, do not copy content):
     let html = renderMarkdown(visibleText);
 
     if (meta) {
-      if (meta.confidence) {
-        const cls = String(meta.confidence).toLowerCase();
-        html += `<div class="msg-meta-bar">
-          <span class="confidence-badge ${cls}">${meta.confidence} confidence</span>
-          <span class="confidence-reason">${escapeHtml(meta.confidenceReason || "")}</span>
-        </div>`;
-      }
-
       if (mode === "career" && (meta.competencies || meta.experienceScore)) {
         html += `<div class="hm-panel">
           <h4>Professional Competencies Identified</h4>

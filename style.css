@@ -1,5 +1,5 @@
 /* ============================================================
-   AEC Expert AI — modern minimal theme
+   ProjectIQ — modern minimal theme
    ============================================================ */
 
 :root {
@@ -328,9 +328,56 @@ body {
 .starter-card:hover { border-color: var(--border-strong); background: var(--surface-strong); transform: translateY(-1px); }
 .starter-card strong { font-size: 13px; color: var(--text); }
 .starter-card span { font-size: 11.5px; color: var(--text-faint); }
+.starter-card.starter-wide { grid-column: 1 / -1; }
+
+.starter-card.starter-guided {
+  padding: 0;
+  cursor: default;
+  overflow: hidden;
+}
+.starter-card.starter-guided:hover { transform: none; }
+.starter-guided-body {
+  text-align: left;
+  padding: 14px 16px 10px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  display: flex; flex-direction: column; gap: 3px;
+  width: 100%;
+}
+.starter-guided-body strong { font-size: 13px; color: var(--text); }
+.starter-guided-body span { font-size: 11.5px; color: var(--text-faint); }
+.starter-guided-body:hover strong { color: var(--accent); }
+.starter-attach-btn {
+  display: flex; align-items: center; gap: 6px;
+  width: 100%;
+  padding: 8px 16px;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: var(--surface-strong);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+.starter-attach-btn:hover { color: var(--accent); background: var(--surface); }
+.starter-attach-btn svg { flex-shrink: 0; }
 
 .msg-row { display: flex; gap: 12px; padding: 10px 26px; }
 .msg-row.user { justify-content: flex-end; }
+.msg-attachment {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: rgba(255,255,255,0.75);
+  background: rgba(0,0,0,0.15);
+  border-radius: 999px;
+  padding: 3px 9px;
+  margin-bottom: 6px;
+}
 .msg-avatar {
   width: 30px; height: 30px; border-radius: 9px;
   display: flex; align-items: center; justify-content: center;
@@ -429,17 +476,7 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* confidence + related questions */
-.msg-meta-bar { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
-.confidence-badge {
-  font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;
-  padding: 3px 9px; border-radius: 999px; border: 1px solid;
-}
-.confidence-badge.high { color: var(--good); border-color: var(--good); background: rgba(55,214,142,0.1); }
-.confidence-badge.medium { color: var(--warn); border-color: var(--warn); background: rgba(245,185,66,0.1); }
-.confidence-badge.low { color: var(--bad); border-color: var(--bad); background: rgba(255,107,107,0.1); }
-.confidence-reason { font-size: 11.5px; color: var(--text-faint); }
-
+/* related questions */
 .related-block { margin-top: 14px; }
 .related-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-faint); margin-bottom: 8px; }
 .related-chips { display: flex; flex-wrap: wrap; gap: 7px; }
@@ -502,7 +539,7 @@ body {
   padding: 8px 4px;
 }
 .composer textarea::placeholder { color: var(--text-faint); }
-.mic-btn, .send-btn {
+.attach-btn, .mic-btn, .send-btn {
   width: 38px; height: 38px; flex-shrink: 0;
   border-radius: 50%;
   border: none;
@@ -510,12 +547,13 @@ body {
   cursor: pointer;
   transition: 0.15s ease;
 }
-.mic-btn {
+.attach-btn, .mic-btn {
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text-dim);
 }
-.mic-btn:hover { color: var(--text); border-color: var(--border-strong); }
+.attach-btn:hover, .mic-btn:hover { color: var(--text); border-color: var(--border-strong); }
+.attach-btn.has-file { color: var(--accent); border-color: rgba(79,209,255,0.4); }
 .mic-btn.listening {
   color: #fff;
   background: var(--bad);
@@ -545,6 +583,34 @@ body {
 }
 .voice-status.show { opacity: 1; height: auto; padding: 4px 20px 0; }
 .voice-status.error { color: var(--bad); }
+
+.attachment-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 740px;
+  width: calc(100% - 52px);
+  margin: 0 auto 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.attachment-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attachment-remove {
+  flex-shrink: 0;
+  width: 18px; height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px;
+}
+.attachment-remove:hover { background: var(--bad); color: #fff; }
 .disclaimer { text-align: center; font-size: 10.5px; color: var(--text-faint); padding: 6px 20px 14px; }
 
 /* ---------- settings modal ---------- */

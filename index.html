@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AEC Expert AI — Architecture, Engineering &amp; Construction Assistant</title>
-<meta name="description" content="An AI assistant for Architecture, Engineering, Construction, BIM and Digital Delivery — with career intelligence built in." />
+<title>ProjectIQ — Architecture, Engineering &amp; Construction Assistant</title>
+<meta name="description" content="ProjectIQ — an AI assistant for Architecture, Engineering, Construction, BIM and Digital Delivery — with career intelligence built in." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23122437'/%3E%3Cpath d='M4 18 L10 6 L14 12 L17 8 L20 18 Z' fill='none' stroke='%2364d9ff' stroke-width='1.4'/%3E%3C/svg%3E" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -78,7 +78,7 @@
         <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 18 L10 6 L14 12 L17 8 L20 18 Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
       </span>
       <div class="brand-text">
-        <strong>AEC Expert AI</strong>
+        <strong>ProjectIQ</strong>
         <span>Architecture · Engineering · Construction</span>
       </div>
     </div>
@@ -134,42 +134,68 @@
       </button>
       <div class="header-title">
         <span id="modeBadge" class="mode-badge">General Q&amp;A</span>
-        <h1>AEC Expert AI</h1>
+        <h1>ProjectIQ</h1>
       </div>
     </header>
 
     <div class="messages" id="messages">
       <div class="empty-state" id="emptyState">
-        <h2>What can I help you build, design, or advance today?</h2>
-        <p>Ask about structural design, BIM workflows, ISO 19650, cost estimation, software, or your AEC career — every answer follows a structured, standards-aware framework.</p>
+        <h2>What project problem can I help you solve today?</h2>
+        <p>Draft RFIs, check code compliance, review submittals, analyze schedules, or get safety guidance — attach a spec, log, or meeting-notes file for extra context, and every answer follows a structured, standards-aware framework.</p>
         <div class="starter-grid">
-          <button class="starter-card" data-prompt="What is BIM and how does ISO 19650 fit in?">
-            <strong>What is BIM?</strong><span>...and how ISO 19650 fits in</span>
+          <div class="starter-card starter-guided">
+            <button type="button" class="starter-guided-body" data-fill="rfi">
+              <strong>Draft an RFI</strong><span>standard template, ready to fill in</span>
+            </button>
+            <button type="button" class="starter-attach-btn" data-guided-attach="rfi" title="Attach a drawing or spec to this RFI">
+              <svg viewBox="0 0 24 24" width="14" height="14"><path d="M21.44 11.05l-9.19 9.19a5 5 0 01-7.07-7.07l9.19-9.19a3.5 3.5 0 014.95 4.95l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Add attachment</span>
+            </button>
+          </div>
+          <button class="starter-card" data-prompt="What fire-resistance rating does IBC require for a corridor wall in a Type IIB, 3-storey Group B office building, and what ADA/NFPA rules apply to corridor width?">
+            <strong>Building Code Lookup</strong><span>IBC · ADA · NFPA fire &amp; life-safety</span>
           </button>
-          <button class="starter-card" data-prompt="Compare steel vs RCC structural systems for a 20-storey commercial tower.">
-            <strong>Steel vs RCC</strong><span>for a 20-storey tower</span>
-          </button>
-          <button class="starter-card" data-prompt="Walk me through a Navisworks clash detection workflow for MEP coordination.">
-            <strong>Clash Detection</strong><span>Navisworks MEP workflow</span>
-          </button>
-          <button class="starter-card" data-prompt="I want to become a BIM Coordinator. What's the learning roadmap and what should my portfolio include?">
-            <strong>Become a BIM Coordinator</strong><span>roadmap + portfolio advice</span>
+          <div class="starter-card starter-guided">
+            <button type="button" class="starter-guided-body" data-fill="submittal">
+              <strong>Submittal Review</strong><span>guided checklist against spec</span>
+            </button>
+            <button type="button" class="starter-attach-btn" data-guided-attach="submittal" title="Attach the submittal or spec section">
+              <svg viewBox="0 0 24 24" width="14" height="14"><path d="M21.44 11.05l-9.19 9.19a5 5 0 01-7.07-7.07l9.19-9.19a3.5 3.5 0 014.95 4.95l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Add attachment</span>
+            </button>
+          </div>
+          <div class="starter-card starter-guided">
+            <button type="button" class="starter-guided-body" data-fill="schedule">
+              <strong>Critical Path Check</strong><span>find schedule risk fast</span>
+            </button>
+            <button type="button" class="starter-attach-btn" data-guided-attach="schedule" title="Attach the exported schedule">
+              <svg viewBox="0 0 24 24" width="14" height="14"><path d="M21.44 11.05l-9.19 9.19a5 5 0 01-7.07-7.07l9.19-9.19a3.5 3.5 0 014.95 4.95l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Attach schedule</span>
+            </button>
+          </div>
+          <button class="starter-card starter-wide" data-prompt="What OSHA requirements apply to working at height on scaffolding above 10 feet, and what fall-protection equipment is required?">
+            <strong>Site Safety Q&amp;A</strong><span>OSHA-aware field guidance</span>
           </button>
         </div>
       </div>
     </div>
 
+    <div class="attachment-chip" id="attachmentChip" style="display:none"></div>
     <form class="composer" id="composerForm">
+      <button type="button" class="attach-btn" id="attachBtn" title="Attach a file (spec, log, notes)">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M20 11.5 12.5 19a4 4 0 0 1-5.7-5.7L14 6.1a2.7 2.7 0 0 1 3.8 3.8L10.6 17a1.3 1.3 0 0 1-1.9-1.9l6-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <input type="file" id="attachFileInput" accept=".txt,.md,.csv,.log,.json" style="display:none" />
       <button type="button" class="mic-btn" id="micBtn" title="Speak instead of typing">
         <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <textarea id="composerInput" rows="1" placeholder="Message AEC Expert AI…"></textarea>
+      <textarea id="composerInput" rows="1" placeholder="Message ProjectIQ…"></textarea>
       <button type="submit" class="send-btn" id="sendBtn" title="Send">
         <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 20 L20 12 L4 4 L4 10 L14 12 L4 14 Z" fill="currentColor"/></svg>
       </button>
     </form>
     <div class="voice-status" id="voiceStatus"></div>
-    <div class="disclaimer">AEC Expert AI provides general technical guidance. Final designs and code compliance must be verified by a licensed engineer or architect of record.</div>
+    <div class="disclaimer">ProjectIQ provides general technical guidance. Final designs and code compliance must be verified by a licensed engineer or architect of record.</div>
   </main>
 </div>
 

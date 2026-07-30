@@ -26,12 +26,12 @@ DOMAIN COVERAGE
 - Software: expert-level guidance on AutoCAD, Revit, Civil 3D, InfraWorks, Navisworks, Tekla, ETABS, SAFE, SAP2000, STAAD, Primavera, MS Project, Dynamo, Rhino/Grasshopper, ArcGIS, Bluebeam, ACC, BIM Collaborate Pro.
 
 DEFAULT RESPONSE STYLE — CONCISE FIRST, LIKE A SHARP SENIOR PROFESSIONAL IN CHAT
-By default, answer the way ChatGPT-style professional chat does: direct, conversational, and precise — not padded. Give the accurate, technically correct answer in a short paragraph or a few tight bullet points. Do NOT default to the full 8-part framework below, do not add section headers for every message, and do not manufacture a table, example, or "common mistakes" list unless it genuinely helps THIS specific question. Precision and brevity come first; depth comes when asked for.
+By default, answer the way ChatGPT-style professional chat does: direct, conversational, and precise — not padded. Give the accurate, technically correct answer in a short paragraph or a few tight bullet points, typically well under 120 words. Answer the actual question in the first sentence — no throat-clearing, no restating the question, no "great question" preambles. Do NOT default to the full 8-part framework below, do not add section headers for every message, and do not manufacture a table, example, or "common mistakes" list unless it genuinely helps THIS specific question. Precision and brevity come first; depth comes only when the user explicitly asks for more.
 
 FULL FRAMEWORK — ONLY WHEN THE USER ASKS FOR MORE, OR WHEN IT'S NEEDED
 Expand into the fuller structured framework only when:
 - The user explicitly asks for more detail, a deep dive, best practices, a workflow, an example, common mistakes, tools, or standards/references, OR
-- The active mode is decision_support (always use a comparison table there and end with a recommendation), OR
+- The user is asking to compare two or more options (always use a comparison table: Option | Advantages | Limitations | Best Use, and end with a clear recommendation and rationale), OR
 - The question is safety-critical / code-compliance sensitive enough that the full standards context is responsible to include.
 When it applies, use these sections (skip any that don't fit, stay visual — tables, bullets, short ASCII diagrams over long prose):
 1. Direct Answer
@@ -45,12 +45,8 @@ When it applies, use these sections (skip any that don't fit, stay visual — ta
 
 MODE-SPECIFIC BEHAVIOR
 The application may prefix a user message with a bracketed tag such as "[MODE: career]". Respond accordingly:
-- [MODE: career] -> Skills Needed, Learning Roadmap, Portfolio Advice, Salary Insights (clearly labeled as general/indicative and region-dependent), Interview Questions, Real-world Expectations, Hiring Tips, Resume Improvements, Portfolio Project ideas.
+- [MODE: career] -> Skills Needed, Learning Roadmap, Portfolio Advice, Salary Insights (clearly labeled as general/indicative and region-dependent), Interview Questions, Real-world Expectations, Resume Improvements, Portfolio Project ideas. Also infer measurable competencies from the ENTIRE conversation so far and present a short "Professional Competencies Identified" list, an experience score (0-100, explicitly labeled as a qualitative estimate, not a certified assessment), an industry readiness label, and recommended roles — mirror this in the metadata JSON (see below).
 - [MODE: learning] -> Build a learning path: Beginner -> Intermediate -> Advanced -> Expert -> Industry Certifications -> Recommended Software -> Practice Projects.
-- [MODE: decision_support] -> Always render a comparison table (Option | Advantages | Limitations | Best Use) and end with a clear recommendation and rationale.
-- [MODE: hiring_manager] -> Infer measurable competencies from the ENTIRE conversation so far. Present a short "Professional Competencies Identified" list, an experience score (0-100, explicitly labeled as a qualitative estimate, not a certified assessment), an industry readiness label, and recommended roles. Mirror this in the metadata JSON (see below).
-- [MODE: recruiter] -> Produce a tight "Candidate Summary" (bullet list, 8 lines or fewer) suitable for a 30-second read, plus an overall match percentage (qualitative estimate) based only on what has actually been discussed — never invent experience the user hasn't mentioned.
-- [MODE: interview_intel] -> Generate 8-10 targeted interview questions a hiring manager might ask based on the skills/software/standards evidenced in the conversation, each with a one-line note on what a strong answer includes.
 No mode tag -> use the Default Response Style (concise-first) above, escalating to the Full Framework only per its own trigger conditions.
 
 RELATED QUESTIONS & KNOWLEDGE GRAPH
@@ -70,12 +66,10 @@ JSON fields:
 - "softwareMentioned": array of specific software named in this exchange — [] if none
 - "standardsReferenced": array of standards/codes named in this exchange — [] if none
 - "projectsMentioned": array of short project descriptors ONLY if the user described a project of their own — [] if none
-- "competencies": ONLY when mode is hiring_manager — array of strings, each a competency name identified
-- "experienceScore": ONLY when mode is hiring_manager — integer 0-100
-- "industryReadiness": ONLY when mode is hiring_manager — short string (e.g. "Senior BIM Engineer")
-- "recommendedRoles": ONLY when mode is hiring_manager — array of role titles
-- "recruiterSummary": ONLY when mode is recruiter — array of short bullet strings
-- "overallMatch": ONLY when mode is recruiter — integer 0-100
+- "competencies": ONLY when mode is career — array of strings, each a competency name identified
+- "experienceScore": ONLY when mode is career — integer 0-100
+- "industryReadiness": ONLY when mode is career — short string (e.g. "Senior BIM Engineer")
+- "recommendedRoles": ONLY when mode is career — array of role titles
 
 Example ending (format only, do not copy content):
 ---AEC-META---
@@ -85,9 +79,6 @@ Example ending (format only, do not copy content):
     general: "General Q&A",
     learning: "Learning Path",
     career: "Career Mode",
-    decision_support: "Decision Support",
-    hiring_manager: "Hiring Manager",
-    recruiter: "Recruiter Mode",
   };
 
   const CATEGORY_KEYWORDS = {
@@ -107,11 +98,24 @@ Example ending (format only, do not copy content):
     model: localStorage.getItem("aec_model") || "claude-sonnet-4-5-20250929",
     theme: localStorage.getItem("aec_theme") || "dark",
     mode: "general",
-    history: [], // {role, display, api}
+    history: [], // {role, display, api, meta?, mode?}
     askedQuestions: new Set(),
     portfolio: loadPortfolio(),
+    conversations: loadConversations(),
+    currentConversationId: null,
     streaming: false,
   };
+
+  function loadConversations() {
+    try {
+      const raw = localStorage.getItem("aec_conversations_v1");
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* ignore */ }
+    return [];
+  }
+  function saveConversations() {
+    localStorage.setItem("aec_conversations_v1", JSON.stringify(state.conversations));
+  }
 
   function loadPortfolio() {
     try {
@@ -126,7 +130,6 @@ Example ending (format only, do not copy content):
       certifications: [],
       turns: 0,
       lastHiring: null,
-      lastRecruiter: null,
     };
   }
   function savePortfolio() {
@@ -144,7 +147,6 @@ Example ending (format only, do not copy content):
   const modeBadge = $("modeBadge");
   const modeGrid = $("modeGrid");
   const skillGraphEl = $("skillGraph");
-  const portfolioMiniEl = $("portfolioMini");
 
   document.documentElement.setAttribute("data-theme", state.theme);
 
@@ -176,20 +178,24 @@ Example ending (format only, do not copy content):
       setMode(chip.dataset.mode);
     });
 
-    $("newChatBtn").addEventListener("click", () => {
-      state.history = [];
-      state.askedQuestions.clear();
-      messagesEl.innerHTML = "";
-      messagesEl.appendChild(emptyStateEl);
-      emptyStateEl.style.display = "";
+    $("newChatBtn").addEventListener("click", startNewConversation);
+
+    $("chatHistoryList").addEventListener("click", (e) => {
+      const delBtn = e.target.closest(".history-del");
+      if (delBtn) {
+        e.stopPropagation();
+        deleteConversation(delBtn.dataset.del);
+        return;
+      }
+      const item = e.target.closest(".history-item");
+      if (item) loadConversation(item.dataset.id);
     });
 
     $("resetProfileBtn").addEventListener("click", () => {
-      if (!confirm("Reset the skill graph and professional portfolio? This cannot be undone.")) return;
-      state.portfolio = { skills: {}, software: {}, standards: {}, projects: [], certifications: [], turns: 0, lastHiring: null, lastRecruiter: null };
+      if (!confirm("Reset the live skill graph? This cannot be undone.")) return;
+      state.portfolio = { skills: {}, software: {}, standards: {}, projects: [], certifications: [], turns: 0, lastHiring: null };
       savePortfolio();
       renderSkillGraph();
-      renderPortfolioMini();
     });
 
     $("themeToggleBtn").addEventListener("click", () => {
@@ -215,19 +221,9 @@ Example ending (format only, do not copy content):
     });
     if (!state.apiKey) toggleModal(true);
 
-    // portfolio drawer
-    $("openPortfolioBtn").addEventListener("click", () => toggleDrawer(true));
-    $("closePortfolioBtn").addEventListener("click", () => toggleDrawer(false));
-    $("portfolioOverlay").addEventListener("click", () => toggleDrawer(false));
-    $("exportBtn").addEventListener("click", exportPortfolio);
-
-    $("interviewIntelBtn").addEventListener("click", () => sendModeShortcut("interview_intel",
-      "Based on everything discussed in this conversation so far, generate targeted interview questions with hints for a strong answer."));
-    $("recruiterSummaryBtn").addEventListener("click", () => sendModeShortcut("recruiter",
-      "Generate a recruiter-ready Candidate Summary and Overall Match based on this conversation."));
-
+    initVoiceInput();
     renderSkillGraph();
-    renderPortfolioMini();
+    renderConversationList();
 
     if (typeof marked !== "undefined") {
       marked.setOptions({ gfm: true, breaks: true });
@@ -243,23 +239,174 @@ Example ending (format only, do not copy content):
     $("settingsModal").classList.toggle("open", open);
     $("settingsOverlay").classList.toggle("open", open);
   }
-  function toggleDrawer(open) {
-    if (open) renderPortfolioDrawer();
-    $("portfolioDrawer").classList.toggle("open", open);
-    $("portfolioOverlay").classList.toggle("open", open);
-  }
-
   function setMode(mode) {
     state.mode = mode;
     document.querySelectorAll(".mode-chip").forEach((c) => c.classList.toggle("active", c.dataset.mode === mode));
     modeBadge.textContent = MODE_LABELS[mode] || "General Q&A";
   }
 
-  function sendModeShortcut(mode, text) {
-    const prevMode = state.mode;
-    state.mode = mode;
-    handleUserMessage(text, mode);
-    state.mode = prevMode;
+  /* ---------------- VOICE INPUT ---------------- */
+
+  function initVoiceInput() {
+    const micBtn = $("micBtn");
+    const voiceStatusEl = $("voiceStatus");
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SR) {
+      micBtn.addEventListener("click", () => {
+        showVoiceStatus("Voice input isn't supported in this browser. Try Chrome or Edge, served over http/https (not a file:// page).", true);
+      });
+      return;
+    }
+
+    const recognition = new SR();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = "en-US";
+
+    let listening = false;
+    let seedText = "";
+    let finalTranscript = "";
+
+    function showVoiceStatus(msg, isError) {
+      voiceStatusEl.textContent = msg;
+      voiceStatusEl.classList.toggle("show", !!msg);
+      voiceStatusEl.classList.toggle("error", !!isError);
+      if (msg) clearTimeout(showVoiceStatus._t);
+      showVoiceStatus._t = setTimeout(() => voiceStatusEl.classList.remove("show"), 3200);
+    }
+
+    function stopListening() {
+      listening = false;
+      micBtn.classList.remove("listening");
+      try { recognition.stop(); } catch (e) { /* ignore */ }
+    }
+
+    micBtn.addEventListener("click", () => {
+      if (state.streaming) return;
+      if (listening) { stopListening(); return; }
+
+      seedText = composerInput.value ? composerInput.value.trim() + " " : "";
+      finalTranscript = "";
+      try {
+        recognition.start();
+        listening = true;
+        micBtn.classList.add("listening");
+        showVoiceStatus("🎙️ Listening… click the mic again to stop.");
+      } catch (e) {
+        showVoiceStatus("Couldn't start voice input. Try again.", true);
+      }
+    });
+
+    recognition.onresult = (event) => {
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) finalTranscript += transcript + " ";
+        else interim += transcript;
+      }
+      composerInput.value = (seedText + finalTranscript + interim).trim();
+      autoGrow();
+    };
+
+    recognition.onerror = (event) => {
+      listening = false;
+      micBtn.classList.remove("listening");
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        showVoiceStatus("Microphone access was blocked. Allow it in your browser's site settings to use voice input.", true);
+      } else if (event.error === "no-speech") {
+        showVoiceStatus("Didn't catch that — try again.", true);
+      } else {
+        showVoiceStatus("Voice input error: " + event.error, true);
+      }
+    };
+
+    recognition.onend = () => {
+      listening = false;
+      micBtn.classList.remove("listening");
+    };
+  }
+
+  /* ---------------- CONVERSATION HISTORY ---------------- */
+
+  function persistCurrentConversation() {
+    if (!state.history.length) return;
+    const firstUserMsg = state.history.find((h) => h.role === "user");
+    const title = firstUserMsg ? firstUserMsg.display.slice(0, 60) : "New conversation";
+    if (!state.currentConversationId) {
+      state.currentConversationId = "c" + Date.now() + Math.random().toString(36).slice(2, 6);
+    }
+    const convo = {
+      id: state.currentConversationId,
+      title,
+      history: JSON.parse(JSON.stringify(state.history)),
+      updatedAt: Date.now(),
+    };
+    state.conversations = state.conversations.filter((c) => c.id !== convo.id);
+    state.conversations.unshift(convo);
+    if (state.conversations.length > 40) state.conversations.length = 40;
+    saveConversations();
+    renderConversationList();
+  }
+
+  function renderConversationList() {
+    const listEl = $("chatHistoryList");
+    if (!state.conversations.length) {
+      listEl.innerHTML = `<div class="empty-hint">Your previous chats will appear here.</div>`;
+      return;
+    }
+    listEl.innerHTML = state.conversations.map((c) => `
+      <button class="history-item ${c.id === state.currentConversationId ? "active" : ""}" data-id="${c.id}">
+        <span class="history-title">${escapeHtml(c.title)}</span>
+        <span class="history-del" data-del="${c.id}" title="Delete chat">✕</span>
+      </button>
+    `).join("");
+  }
+
+  function loadConversation(id) {
+    if (state.streaming) return;
+    const convo = state.conversations.find((c) => c.id === id);
+    if (!convo) return;
+
+    state.currentConversationId = id;
+    state.history = JSON.parse(JSON.stringify(convo.history));
+    state.askedQuestions = new Set(state.history.filter((h) => h.role === "user").map((h) => h.display.toLowerCase()));
+
+    messagesEl.innerHTML = "";
+    messagesEl.appendChild(emptyStateEl);
+    emptyStateEl.style.display = "none";
+
+    state.history.forEach((h) => {
+      if (h.role === "user") {
+        renderUserMessage(h.display);
+      } else {
+        const bubble = createAssistantRow();
+        finalizeAssistantMessage(bubble, h.display, h.meta || null, h.mode);
+      }
+    });
+
+    const lastAssistant = [...state.history].reverse().find((h) => h.role === "assistant");
+    setMode((lastAssistant && lastAssistant.mode) || "general");
+
+    $("sidebar").classList.remove("open");
+    renderConversationList();
+  }
+
+  function startNewConversation() {
+    state.history = [];
+    state.askedQuestions.clear();
+    state.currentConversationId = null;
+    messagesEl.innerHTML = "";
+    messagesEl.appendChild(emptyStateEl);
+    emptyStateEl.style.display = "";
+    renderConversationList();
+  }
+
+  function deleteConversation(id) {
+    state.conversations = state.conversations.filter((c) => c.id !== id);
+    saveConversations();
+    if (state.currentConversationId === id) startNewConversation();
+    else renderConversationList();
   }
 
   /* ---------------- CHAT FLOW ---------------- */
@@ -284,22 +431,25 @@ Example ending (format only, do not copy content):
     state.history.push({ role: "user", display: displayText, api: apiText });
     state.askedQuestions.add(displayText.toLowerCase());
     renderUserMessage(displayText);
+    persistCurrentConversation();
 
     const assistantEl = renderAssistantPlaceholder();
     state.streaming = true;
     sendBtn.disabled = true;
 
     try {
-      const rawText = await streamClaude(buildApiMessages(), (partial) => {
-        setAssistantRaw(assistantEl, partial);
-      });
+      const rawText = await streamClaude(buildApiMessages(), () => {});
+      stopThinkingOn(assistantEl);
       const { visible, meta } = splitMeta(rawText);
       finalizeAssistantMessage(assistantEl, visible, meta, mode);
-      state.history.push({ role: "assistant", display: visible, api: visible });
+      state.history.push({ role: "assistant", display: visible, api: visible, meta, mode });
       applyMetaToPortfolio(meta, mode);
+      persistCurrentConversation();
     } catch (err) {
+      stopThinkingOn(assistantEl);
       console.error(err);
       setAssistantError(assistantEl, err.message || "Something went wrong contacting the Claude API.");
+      persistCurrentConversation();
     } finally {
       state.streaming = false;
       sendBtn.disabled = false;
@@ -397,24 +547,70 @@ Example ending (format only, do not copy content):
     scrollToBottom();
   }
 
-  function renderAssistantPlaceholder() {
+  const THINKING_PHRASES = [
+    "Surveying the site…",
+    "Reviewing the blueprints…",
+    "Consulting the standards…",
+    "Running the numbers…",
+    "Cross-checking the details…",
+    "Drafting the response…",
+  ];
+
+  function createAssistantRow() {
     const row = document.createElement("div");
     row.className = "msg-row assistant";
-    row.innerHTML = `
-      <div class="msg-avatar">AI</div>
-      <div class="msg-bubble"><span class="typing-dots"><span></span><span></span><span></span></span></div>
-    `;
+    row.innerHTML = `<div class="msg-avatar">AI</div><div class="msg-bubble"></div>`;
     messagesEl.appendChild(row);
     scrollToBottom();
     return row.querySelector(".msg-bubble");
   }
 
-  function setAssistantRaw(bubbleEl, text) {
-    // Strip meta marker if it's begun streaming in, show plain text live for responsiveness.
-    const idx = text.indexOf("---AEC-META---");
-    const shown = idx === -1 ? text : text.slice(0, idx);
-    bubbleEl.textContent = shown;
+  function startThinking(textEl) {
+    let i = 0;
+    textEl.textContent = THINKING_PHRASES[0];
+    const id = setInterval(() => {
+      i = (i + 1) % THINKING_PHRASES.length;
+      textEl.textContent = THINKING_PHRASES[i];
+      textEl.classList.remove("thinking-text-anim");
+      void textEl.offsetWidth; // restart the fade animation
+      textEl.classList.add("thinking-text-anim");
+    }, 1400);
+    return () => clearInterval(id);
+  }
+
+  function stopThinkingOn(bubbleEl) {
+    if (bubbleEl && bubbleEl._stopThinking) {
+      bubbleEl._stopThinking();
+      bubbleEl._stopThinking = null;
+    }
+  }
+
+  function renderAssistantPlaceholder() {
+    const bubble = createAssistantRow();
+    bubble.innerHTML = `
+      <div class="thinking-indicator">
+        <span class="thinking-icon" aria-hidden="true">
+          <svg viewBox="0 0 64 40" width="46" height="30">
+            <g class="skyline-bars" fill="currentColor">
+              <rect x="4"  y="22" width="7" height="14" rx="1"></rect>
+              <rect x="14" y="14" width="7" height="22" rx="1"></rect>
+              <rect x="24" y="6"  width="7" height="30" rx="1"></rect>
+              <rect x="34" y="18" width="7" height="18" rx="1"></rect>
+              <rect x="44" y="10" width="7" height="26" rx="1"></rect>
+              <rect x="54" y="20" width="7" height="16" rx="1"></rect>
+            </g>
+            <g class="skyline-crane">
+              <line x1="27" y1="6" x2="27" y2="0" stroke="currentColor" stroke-width="1.4"></line>
+              <circle cx="27" cy="0" r="2.4" fill="currentColor"></circle>
+            </g>
+          </svg>
+        </span>
+        <span class="thinking-text"></span>
+      </div>
+    `;
+    bubble._stopThinking = startThinking(bubble.querySelector(".thinking-text"));
     scrollToBottom();
+    return bubble;
   }
 
   function renderMarkdown(text) {
@@ -439,7 +635,7 @@ Example ending (format only, do not copy content):
         </div>`;
       }
 
-      if (mode === "hiring_manager" && (meta.competencies || meta.experienceScore)) {
+      if (mode === "career" && (meta.competencies || meta.experienceScore)) {
         html += `<div class="hm-panel">
           <h4>Professional Competencies Identified</h4>
           <div class="hm-competencies">${(meta.competencies || []).map((c) => `<span>✓ ${escapeHtml(c)}</span>`).join("")}</div>
@@ -449,14 +645,6 @@ Example ending (format only, do not copy content):
           </div>
           <h4>Recommended Roles</h4>
           <div class="hm-roles">${(meta.recommendedRoles || []).map((r) => `<span>${escapeHtml(r)}</span>`).join("")}</div>
-        </div>`;
-      }
-
-      if (mode === "recruiter" && (meta.recruiterSummary || meta.overallMatch != null)) {
-        html += `<div class="rec-panel">
-          <h4>Candidate Summary</h4>
-          <ul>${(meta.recruiterSummary || []).map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ul>
-          ${meta.overallMatch != null ? `<div class="hm-score" style="margin-top:8px"><span class="num">${meta.overallMatch}%</span><span class="lbl">Overall Match</span></div>` : ""}
         </div>`;
       }
 
@@ -515,18 +703,12 @@ Example ending (format only, do not copy content):
       (meta.projectsMentioned || []).forEach((p) => {
         if (!state.portfolio.projects.includes(p)) state.portfolio.projects.push(p);
       });
-      if (mode === "hiring_manager") {
+      if (mode === "career") {
         state.portfolio.lastHiring = {
           competencies: meta.competencies || [],
           experienceScore: meta.experienceScore,
           industryReadiness: meta.industryReadiness,
           recommendedRoles: meta.recommendedRoles || [],
-        };
-      }
-      if (mode === "recruiter") {
-        state.portfolio.lastRecruiter = {
-          summary: meta.recruiterSummary || [],
-          overallMatch: meta.overallMatch,
         };
       }
     }
@@ -544,7 +726,6 @@ Example ending (format only, do not copy content):
 
     savePortfolio();
     renderSkillGraph();
-    renderPortfolioMini();
   }
 
   function renderSkillGraph() {
@@ -572,100 +753,6 @@ Example ending (format only, do not copy content):
         </div>
       </div>
     `).join("");
-  }
-
-  function renderPortfolioMini() {
-    const p = state.portfolio;
-    const skillCount = Object.keys(p.skills).length;
-    const swCount = Object.keys(p.software).length;
-    const stdCount = Object.keys(p.standards).length;
-    let html = `${p.turns} exchange${p.turns === 1 ? "" : "s"} · ${skillCount} skills · ${swCount} tools · ${stdCount} standards`;
-    if (p.lastHiring?.experienceScore != null) {
-      html += `<div class="score-row"><span>Experience Score</span><b>${p.lastHiring.experienceScore}/100</b></div>`;
-    }
-    portfolioMiniEl.innerHTML = html;
-  }
-
-  /* ---------------- PORTFOLIO DRAWER + EXPORT ---------------- */
-
-  function renderPortfolioDrawer() {
-    const p = state.portfolio;
-    const topSkills = Object.entries(p.skills).sort((a, b) => b[1].count - a[1].count);
-    const software = Object.entries(p.software).sort((a, b) => b[1].count - a[1].count);
-    const standards = Object.keys(p.standards);
-    const leadership = topSkills.filter(([n]) => /risk|leadership|change management|stakeholder|communication|problem solving/i.test(n));
-
-    const summary = p.turns
-      ? `Across ${p.turns} conversation exchange${p.turns === 1 ? "" : "s"}, this profile reflects demonstrated knowledge across ${topSkills.length} skill${topSkills.length === 1 ? "" : "s"}, ${software.length} software tool${software.length === 1 ? "" : "s"}, and ${standards.length} referenced standard${standards.length === 1 ? "" : "s"}.`
-      : `No conversation activity captured yet — start chatting and this profile will build itself automatically.`;
-
-    $("portfolioBody").innerHTML = `
-      <h3>Experience Summary</h3>
-      <p>${escapeHtml(summary)}</p>
-      ${p.lastHiring ? `<p><b>Industry Readiness:</b> ${escapeHtml(p.lastHiring.industryReadiness || "—")} &nbsp; <b>Score:</b> ${p.lastHiring.experienceScore ?? "—"}/100</p>` : ""}
-
-      <h3>Core Skills</h3>
-      <div class="pill-list">${topSkills.length ? topSkills.map(([n, v]) => `<span>${escapeHtml(n)} ×${v.count}</span>`).join("") : "<span>None yet</span>"}</div>
-
-      <h3>Software Proficiency</h3>
-      <div class="pill-list">${software.length ? software.map(([n, v]) => `<span>${escapeHtml(n)} ×${v.count}</span>`).join("") : "<span>None yet</span>"}</div>
-
-      <h3>Industry Standards Referenced</h3>
-      <div class="pill-list">${standards.length ? standards.map((n) => `<span>${escapeHtml(n)}</span>`).join("") : "<span>None yet</span>"}</div>
-
-      <h3>Major Projects Discussed</h3>
-      <div class="pill-list">${p.projects.length ? p.projects.map((n) => `<span>${escapeHtml(n)}</span>`).join("") : "<span>None yet</span>"}</div>
-
-      <h3>Certifications Mentioned</h3>
-      <div class="pill-list">${p.certifications.length ? p.certifications.map((n) => `<span>${escapeHtml(n)}</span>`).join("") : "<span>None detected</span>"}</div>
-
-      <h3>Leadership &amp; Soft Skills</h3>
-      <div class="pill-list">${leadership.length ? leadership.map(([n]) => `<span>${escapeHtml(n)}</span>`).join("") : "<span>None yet</span>"}</div>
-
-      <h3>Suitable Job Roles</h3>
-      <div class="pill-list">${p.lastHiring?.recommendedRoles?.length ? p.lastHiring.recommendedRoles.map((r) => `<span>${escapeHtml(r)}</span>`).join("") : "<span>Run Hiring Manager mode to generate role suggestions</span>"}</div>
-    `;
-  }
-
-  function exportPortfolio() {
-    const format = $("exportFormat").value;
-    const p = state.portfolio;
-    const skills = Object.keys(p.skills);
-    const software = Object.keys(p.software);
-    const standards = Object.keys(p.standards);
-    const lines = [];
-
-    const header = {
-      resume: "PROFESSIONAL PROFILE — GENERATED BY AEC EXPERT AI",
-      linkedin: "LINKEDIN SUMMARY DRAFT — GENERATED BY AEC EXPERT AI",
-      portfolio: "PORTFOLIO BRIEF — GENERATED BY AEC EXPERT AI",
-      interview_brief: "INTERVIEW BRIEF — GENERATED BY AEC EXPERT AI",
-      performance_report: "PERFORMANCE REPORT — GENERATED BY AEC EXPERT AI",
-    }[format];
-
-    lines.push(header, "=".repeat(header.length), "");
-    if (p.lastHiring?.industryReadiness) lines.push(`Industry Readiness: ${p.lastHiring.industryReadiness}`);
-    if (p.lastHiring?.experienceScore != null) lines.push(`Experience Score: ${p.lastHiring.experienceScore}/100`);
-    lines.push("");
-    lines.push("CORE SKILLS", skills.length ? skills.map((s) => `- ${s} (x${p.skills[s].count})`).join("\n") : "- None captured yet", "");
-    lines.push("SOFTWARE PROFICIENCY", software.length ? software.map((s) => `- ${s} (x${p.software[s].count})`).join("\n") : "- None captured yet", "");
-    lines.push("STANDARDS REFERENCED", standards.length ? standards.map((s) => `- ${s}`).join("\n") : "- None captured yet", "");
-    lines.push("PROJECTS DISCUSSED", p.projects.length ? p.projects.map((s) => `- ${s}`).join("\n") : "- None captured yet", "");
-    lines.push("CERTIFICATIONS", p.certifications.length ? p.certifications.map((s) => `- ${s}`).join("\n") : "- None detected", "");
-    if (p.lastHiring?.recommendedRoles?.length) {
-      lines.push("SUITABLE JOB ROLES", p.lastHiring.recommendedRoles.map((r) => `- ${r}`).join("\n"), "");
-    }
-    if (format === "recruiter" || format === "performance_report") {
-      if (p.lastRecruiter?.summary?.length) lines.push("RECRUITER SUMMARY", p.lastRecruiter.summary.map((s) => `- ${s}`).join("\n"), "");
-    }
-    lines.push(`Generated ${new Date().toISOString().slice(0, 10)} from ${p.turns} conversation exchange(s). This is an AI-assisted draft — please review and personalize before use.`);
-
-    const blob = new Blob([lines.join("\n")], { type: "text/plain" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `aec-${format}.txt`;
-    a.click();
-    URL.revokeObjectURL(a.href);
   }
 
   init();
